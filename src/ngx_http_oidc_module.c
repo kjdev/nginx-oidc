@@ -2005,6 +2005,19 @@ ngx_http_oidc_init_main_conf(ngx_conf_t *cf, void *conf)
             /* Set default session store if not explicitly configured */
             if (provider[i].session_store == NULL) {
                 provider[i].session_store = omcf->default_session_store;
+            } else if (omcf->session_stores) {
+                ngx_uint_t j;
+                store = omcf->session_stores->elts;
+                for (j = 0; j < omcf->session_stores->nelts; j++) {
+                    if (store[j].name.len == provider[i].session_store->name.len
+                        && ngx_strncmp(store[j].name.data,
+                                       provider[i].session_store->name.data,
+                                       store[j].name.len) == 0)
+                    {
+                        provider[i].session_store = &store[j];
+                        break;
+                    }
+                }
             }
 
             /* Set default session_timeout if not explicitly configured
