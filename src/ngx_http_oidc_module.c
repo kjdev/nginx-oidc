@@ -1947,7 +1947,7 @@ ngx_http_oidc_init_main_conf(ngx_conf_t *cf, void *conf)
     ngx_http_oidc_main_conf_t *omcf = conf;
     ngx_http_oidc_provider_t *provider;
     ngx_oidc_session_store_t *store;
-    ngx_uint_t i;
+    ngx_uint_t i, j;
 
     /* Initialize all session stores through abstraction layer */
     if (ngx_oidc_session_store_init_all(omcf->session_stores, cf,
@@ -2006,7 +2006,9 @@ ngx_http_oidc_init_main_conf(ngx_conf_t *cf, void *conf)
             if (provider[i].session_store == NULL) {
                 provider[i].session_store = omcf->default_session_store;
             } else if (omcf->session_stores) {
-                ngx_uint_t j;
+                /* ngx_array_push() in the session_store block may have moved
+                 * the array; provider[i].session_store can still point to
+                 * the stale (uninitialized) copy, so re-resolve by name */
                 store = omcf->session_stores->elts;
                 for (j = 0; j < omcf->session_stores->nelts; j++) {
                     if (store[j].name.len == provider[i].session_store->name.len
