@@ -581,6 +581,16 @@ Context: redis type only
 
 The Redis database number. Specify a value in the range `0` to `15`.
 
+#### username
+
+```
+Syntax:  username <string>;
+Default: —
+Context: redis type only
+```
+
+The Redis ACL username (Redis 6.0 or later). When set, `AUTH <username> <password>` is sent on connect. An empty `password` is allowed for users defined with `nopass`. When omitted, only `AUTH <password>` is sent, as before.
+
 #### password
 
 ```
