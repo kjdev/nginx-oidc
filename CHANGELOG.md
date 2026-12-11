@@ -5,6 +5,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `username <string>` directive for the `redis` session store: authenticate with a Redis ACL user (`AUTH <username> <password>`). A named user with an empty password (`nopass`) is also authenticated
+
 ## [0.10.0] - 2026-11-16
 
 ### Added
