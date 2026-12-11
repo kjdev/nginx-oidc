@@ -115,11 +115,24 @@ redis_connect(ngx_oidc_session_store_t *store)
                       "oidc_store_redis: failed to set command timeout");
     }
 
-    /* Authenticate if password is provided */
-    if (store->redis.password.len > 0) {
-        reply =
-            redisCommand(ctx->context, "AUTH %b", store->redis.password.data,
-                         store->redis.password.len);
+    /*
+     * Authenticate if a username or password is provided. A named user
+     * with an empty password still needs AUTH to select that ACL user.
+     */
+    if (store->redis.username.len > 0 || store->redis.password.len > 0) {
+        if (store->redis.username.len > 0) {
+            reply =
+                redisCommand(ctx->context, "AUTH %b %b",
+                             store->redis.username.data,
+                             store->redis.username.len,
+                             store->redis.password.data,
+                             store->redis.password.len);
+        } else {
+            reply = redisCommand(ctx->context, "AUTH %b",
+                                 store->redis.password.data,
+                                 store->redis.password.len);
+        }
+
         if (reply == NULL || reply->type == REDIS_REPLY_ERROR) {
             ngx_log_error(NGX_LOG_ERR, ctx->log, 0,
                           "oidc_store_redis: authentication failed: %s",

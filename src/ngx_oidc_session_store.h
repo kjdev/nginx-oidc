@@ -53,6 +53,7 @@ struct ngx_oidc_session_store_s {
         ngx_str_t   hostname;
         ngx_uint_t  port;
         ngx_uint_t  database;
+        ngx_str_t   username;
         ngx_str_t   password;
         /** connection timeout (ms) */
         ngx_msec_t  connect_timeout;

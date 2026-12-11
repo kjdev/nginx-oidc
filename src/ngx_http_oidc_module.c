@@ -2623,6 +2623,11 @@ ngx_http_oidc_session_store_command(ngx_conf_t *cf, ngx_command_t *cmd,
                                                &store->redis.database);
     }
 
+    if (ngx_strcmp(value[0].data, "username") == 0) {
+        store->redis.username = value[1];
+        return NGX_CONF_OK;
+    }
+
     if (ngx_strcmp(value[0].data, "password") == 0) {
         store->redis.password = value[1];
         return NGX_CONF_OK;
