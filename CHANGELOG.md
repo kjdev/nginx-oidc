@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - `username <string>` directive for the `redis` session store: authenticate with a Redis ACL user (`AUTH <username> <password>`). A named user with an empty password (`nopass`) is also authenticated
 
+### Fixed
+
+- A provider that references an `oidc_session_store` by `session_store` no longer fails requests with `500 Internal Server Error` when two or more `oidc_session_store` blocks are defined. The provider could keep a pointer to a stale copy of the store left behind when the store array grew
+
 ## [0.10.0] - 2026-11-16
 
 ### Added
