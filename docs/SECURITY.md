@@ -223,9 +223,11 @@ The smaller of the two values, 64, is the effective limit. Since a legitimate Op
 ### Key Validation
 
 - **RSA minimum key length**: A minimum of 2048 bits (256 bytes) is required for RSA public keys. Shorter keys are rejected
-- **RSA public exponent validation**: The public exponent must be odd and >= 3
+- **RSA public exponent validation**: The public exponent must be odd, >= 3, smaller than the modulus, and at most 64 bits
 - **EC coordinate length validation**: EC public key coordinate lengths are validated against the curve (P-256: 32B, P-384: 48B, P-521: 66B)
-- **Encryption key exclusion**: Encryption keys (`use: "enc"`) in JWKS are automatically excluded from signature verification
+- **Exclusion by key purpose**: Keys whose `use` is not `sig`, whose `key_ops` lacks `verify`, or whose `alg` is a JWE algorithm are not used for signature verification
+- **Exclusion of keys with invalid members**: Keys whose `kid` or `alg` is empty or not a string are not used
+- **Encoding validation**: Padding or non-base64url characters in a key member reject the whole JWKS
 
 ### Token Format Validation
 
