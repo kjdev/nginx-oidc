@@ -9,9 +9,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - `username <string>` directive for the `redis` session store: authenticate with a Redis ACL user (`AUTH <username> <password>`). A named user with an empty password (`nopass`) is also authenticated
 
+### Changed
+
+- **BREAKING**: JWKS key selection and validation are stricter. A JWKS with no usable key fails to load, so check your provider's JWKS before upgrading
+  - Keys whose `use` is not `sig`, whose `key_ops` lacks `verify`, or whose `alg` is a JWE algorithm are not used
+  - Keys whose `kid` is not a string, or whose `alg` is empty or not a string, are not used
+  - RSA keys are used only when the public exponent is an odd value of at least 3, smaller than the modulus, and at most 64 bits
+  - Padding or non-base64url characters in a key member (`n` / `e` / `x` / `y`) reject the whole JWKS
+- **BREAKING**: Tokens whose header `kid` is empty or not a string are rejected
+- The detailed reason why a token header or payload fails to parse as JSON is logged at `debug`
+
 ### Fixed
 
 - A provider that references an `oidc_session_store` by `session_store` no longer fails requests with `500 Internal Server Error` when two or more `oidc_session_store` blocks are defined. The provider could keep a pointer to a stale copy of the store left behind when the store array grew
+- The token `alg` is escaped before it is logged. A value containing line breaks could forge log lines
+- The OpenSSL error queue is cleared after a failed signature verification. Leftover entries could surface in the log of a later TLS operation
+- Fragments of tokens and JWKS documents that fail to parse as JSON are no longer written to the error log
+
+### Dependencies
+
+- Bumped the [nxe-json](https://github.com/kjdev/nxe-json) submodule from 0.5.0 to 0.6.0
+- Bumped the [nxe-jwx](https://github.com/kjdev/nxe-jwx) submodule from 0.4.0 to 0.8.0
+- Bumped the [nxe-phase](https://github.com/kjdev/nxe-phase) submodule from 0.1.0 to 0.2.0
 
 ## [0.10.0] - 2026-11-16
 
