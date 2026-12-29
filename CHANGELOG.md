@@ -5,6 +5,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-29
+
 ### Added
 
 - `username <string>` directive for the `redis` session store: authenticate with a Redis ACL user (`AUTH <username> <password>`). A named user with an empty password (`nopass`) is also authenticated
@@ -25,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - The token `alg` is escaped before it is logged. A value containing line breaks could forge log lines
 - The OpenSSL error queue is cleared after a failed signature verification. Leftover entries could surface in the log of a later TLS operation
 - Fragments of tokens and JWKS documents that fail to parse as JSON are no longer written to the error log
+- The Docker image sends a `User-Agent` header in requests to the provider (default `nginx-oidc`, configurable with `NGINX_OIDC_USER_AGENT`). Providers that reject requests without it returned `403`
 
 ### Dependencies
 
