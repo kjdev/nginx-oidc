@@ -20,6 +20,8 @@ static ngx_str_t bearer_challenge_invalid_request =
 static ngx_str_t bearer_challenge_invalid_token =
     ngx_string("Bearer error=\"invalid_token\", "
                "error_description=\"The access token is invalid or expired\"");
+static ngx_str_t bearer_challenge_missing_token =
+    ngx_string("Bearer");
 
 
 static ngx_int_t
@@ -38,7 +40,6 @@ bearer_unauthorized(ngx_http_request_t *r, ngx_str_t *challenge)
 
     return NGX_HTTP_UNAUTHORIZED;
 }
-
 
 static ngx_int_t
 bearer_audience(ngx_http_request_t *r, ngx_http_oidc_provider_t *provider,
@@ -229,13 +230,16 @@ ngx_oidc_handler_bearer(ngx_http_request_t *r,
         return NGX_OK;
     }
 
+    olcf = ngx_http_get_module_loc_conf(r, ngx_http_oidc_module);
+
     if (ctx->bearer.token.len == 0) {
+        if (olcf->bearer == NGX_HTTP_OIDC_BEARER_REQUIRE) {
+            return bearer_unauthorized(r, &bearer_challenge_missing_token);
+        }
         ngx_log_error(NGX_LOG_WARN, r->connection->log, 0,
                       "oidc_handler_bearer: empty Bearer credentials");
         return bearer_unauthorized(r, &bearer_challenge_invalid_request);
     }
-
-    olcf = ngx_http_get_module_loc_conf(r, ngx_http_oidc_module);
 
     rc = bearer_verify(r, provider, olcf, ctx);
 

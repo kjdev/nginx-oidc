@@ -227,6 +227,14 @@ typedef enum {
     NGX_HTTP_OIDC_MODE_REQUIRE = 3   /* Require auth (redirect if needed) */
 } ngx_http_oidc_mode_t;
 
+/* Authentication mode for auth_oidc_bearer directive */
+typedef enum {
+    NGX_HTTP_OIDC_BEARER_UNSET   = 0,  /* Not configured (inherit) */
+    NGX_HTTP_OIDC_BEARER_OFF     = 1,  /* Disable Bearer processing */
+    NGX_HTTP_OIDC_BEARER_ON      = 2,  /* Verify if present */
+    NGX_HTTP_OIDC_BEARER_REQUIRE = 3   /* Verify only Bearer */
+} ngx_http_oidc_bearer_mode_t;
+
 /** OIDC module location configuration */
 typedef struct {
     /** provider name reference */
@@ -247,8 +255,8 @@ typedef struct {
     ngx_http_complex_value_t *cookie_name;
     /** periodic cleanup interval (1/N requests trigger cleanup) */
     ngx_int_t                 cleanup_interval;
-    /** Bearer access token verification enabled flag */
-    ngx_flag_t                bearer;
+    /** Bearer access token verification mode */
+    ngx_http_oidc_bearer_mode_t bearer;
     /** expected Bearer access token audience (defaults to client_id) */
     ngx_http_complex_value_t *bearer_audience;
     /** expected Bearer access token typ header (RFC 9068; unset = no check) */
