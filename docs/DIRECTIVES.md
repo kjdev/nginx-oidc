@@ -120,7 +120,7 @@ Normally `auth_oidc_mode off` is sufficient, but use `auth_oidc off` when you wa
 ### auth_oidc_bearer
 
 ```text
-Syntax:  auth_oidc_bearer on | off;
+Syntax:  auth_oidc_bearer on | off | require;
 Default: off
 Context: http, server, location
 ```
@@ -131,7 +131,8 @@ Enables authentication for clients (API clients, SPAs, mobile apps) that present
 
 **Behavior**:
 - If the request's `Authorization` header uses the `Bearer` scheme, verification is always performed, and either success or a 401 is the outcome. There is no fallback to the cookie session (a 401 is returned even if `auth_oidc_mode verify` is set).
-- Schemes other than `Bearer` (e.g. `Basic`) or a missing `Authorization` header are ignored, and processing proceeds as usual to the cookie session check.
+- If set to `require` and no `Bearer` token is present, a 401 is returned.
+- If set to `on`, schemes other than `Bearer` (e.g. `Basic`) or a missing `Authorization` header are ignored, and processing proceeds as usual to the cookie session check.
 - Verification targets the issuer (fixed to the provider's issuer) and the audience (see [auth_oidc_bearer_audience](#auth_oidc_bearer_audience)).
 - The JWT header `typ` is verified only if [auth_oidc_bearer_typ](#auth_oidc_bearer_typ) is set (unset means no `typ` check).
 - A JWT carrying a `nonce` claim (such as an ID token issued by this module) is always rejected regardless of configuration, preventing an ID token from being replayed as a Bearer access token.

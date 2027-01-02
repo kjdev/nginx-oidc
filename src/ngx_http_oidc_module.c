@@ -81,6 +81,8 @@ static char *ngx_http_oidc_set_userinfo(ngx_conf_t *cf, ngx_command_t *cmd,
     void *conf);
 static char *ngx_http_oidc_set_mode(ngx_conf_t *cf, ngx_command_t *cmd,
     void *conf);
+static char *ngx_http_oidc_set_bearer(ngx_conf_t *cf, ngx_command_t *cmd,
+    void *conf);
 static char *ngx_http_oidc_set_status(ngx_conf_t *cf, ngx_command_t *cmd,
     void *conf);
 
@@ -287,9 +289,8 @@ static ngx_command_t ngx_http_oidc_commands[] = {
       NGX_HTTP_LOC_CONF_OFFSET, 0, NULL },
     { ngx_string("auth_oidc_bearer"),
       NGX_HTTP_MAIN_CONF | NGX_HTTP_SRV_CONF | NGX_HTTP_LOC_CONF |
-      NGX_CONF_FLAG, ngx_conf_set_flag_slot,
-      NGX_HTTP_LOC_CONF_OFFSET,
-      offsetof(ngx_http_oidc_loc_conf_t, bearer), NULL },
+      NGX_CONF_TAKE1, ngx_http_oidc_set_bearer,
+      NGX_HTTP_LOC_CONF_OFFSET, 0, NULL },
     { ngx_string("auth_oidc_bearer_audience"),
       NGX_HTTP_MAIN_CONF | NGX_HTTP_SRV_CONF | NGX_HTTP_LOC_CONF |
       NGX_CONF_TAKE1, ngx_http_set_complex_value_slot,
@@ -608,9 +609,16 @@ access_determine_request_type_late(ngx_http_request_t *r,
     }
 
     /* An externally obtained Bearer access token always takes priority
-     * over any Cookie session; no fallback (ADR 0002 D6) */
-    if (olcf->bearer
-        && ngx_oidc_handler_bearer_token(r, &ctx->bearer.token) == NGX_OK)
+     * over any Cookie session; no fallback (ADR 0002 D6).
+     * if auth_oidc_bearer is set to "require", we only verify a Bearer
+     * token and fail authentication if not present. */
+    if (
+        (olcf->bearer == NGX_HTTP_OIDC_BEARER_ON
+         || olcf->bearer == NGX_HTTP_OIDC_BEARER_REQUIRE)
+        && (
+        (ngx_oidc_handler_bearer_token(r, &ctx->bearer.token) == NGX_OK)
+         || olcf->bearer == NGX_HTTP_OIDC_BEARER_REQUIRE)
+    )
     {
         ctx->request_type = NGX_HTTP_OIDC_REQUEST_TYPE_BEARER;
         return;
@@ -1116,6 +1124,15 @@ ngx_http_oidc_access_handler(ngx_http_request_t *r)
                           rc);
             return NGX_HTTP_INTERNAL_SERVER_ERROR;
         }
+    }
+
+    if (ctx->request_type == NGX_HTTP_OIDC_REQUEST_TYPE_BEARER
+        && olcf->bearer == NGX_HTTP_OIDC_BEARER_REQUIRE
+        && ctx->bearer.token.len == 0)
+    {
+        /* Special handing for missing Bearer when Bearer required.
+         * Return early before doing unecessary work and possibly hitting errors. */
+        return ngx_oidc_handler_bearer(r, provider);
     }
 
     if (ctx->request_type == NGX_HTTP_OIDC_REQUEST_TYPE_CALLBACK
@@ -2186,7 +2203,7 @@ ngx_http_oidc_create_loc_conf(ngx_conf_t *cf)
     olcf->enabled = NGX_CONF_UNSET;
     olcf->mode = NGX_HTTP_OIDC_MODE_UNSET;
     olcf->cleanup_interval = NGX_CONF_UNSET;
-    olcf->bearer = NGX_CONF_UNSET;
+    olcf->bearer = NGX_HTTP_OIDC_BEARER_UNSET;
 
     return olcf;
 }
@@ -2200,12 +2217,17 @@ ngx_http_oidc_merge_loc_conf(ngx_conf_t *cf, void *parent, void *child)
     ngx_conf_merge_value(conf->enabled, prev->enabled, 0);
     ngx_conf_merge_value(conf->cleanup_interval, prev->cleanup_interval,
                          NGX_OIDC_CLEANUP_INTERVAL_DEFAULT);
-    ngx_conf_merge_value(conf->bearer, prev->bearer, 0);
 
     if (conf->mode == NGX_HTTP_OIDC_MODE_UNSET) {
         conf->mode = (prev->mode != NGX_HTTP_OIDC_MODE_UNSET)
                      ? prev->mode
                      : NGX_HTTP_OIDC_MODE_REQUIRE;
+    }
+
+    if (conf->bearer == NGX_HTTP_OIDC_BEARER_UNSET) {
+        conf->bearer = (prev->bearer != NGX_HTTP_OIDC_BEARER_UNSET)
+                       ? prev->bearer
+                       : NGX_HTTP_OIDC_BEARER_OFF;
     }
 
     if (conf->provider_name == NULL && !conf->explicit_off) {
@@ -2730,7 +2752,7 @@ ngx_http_oidc_auth(ngx_conf_t *cf, ngx_command_t *cmd, void *conf)
     if (ngx_strcmp(value[1].data, "off") == 0) {
         olcf->enabled = 0;
         olcf->mode = NGX_HTTP_OIDC_MODE_OFF;
-        olcf->bearer = 0;
+        olcf->bearer = NGX_HTTP_OIDC_BEARER_OFF;
         olcf->explicit_off = 1;
         return NGX_CONF_OK;
     }
@@ -2855,6 +2877,36 @@ ngx_http_oidc_set_mode(ngx_conf_t *cf, ngx_command_t *cmd, void *conf)
         ngx_conf_log_error(NGX_LOG_EMERG, cf, 0,
                            "invalid value \"%V\" in \"auth_oidc_mode\" "
                            "directive, must be \"off\", \"verify\", "
+                           "or \"require\"",
+                           &value[1]);
+        return NGX_CONF_ERROR;
+    }
+
+    return NGX_CONF_OK;
+}
+
+static char *
+ngx_http_oidc_set_bearer(ngx_conf_t *cf, ngx_command_t *cmd, void *conf)
+{
+    ngx_http_oidc_loc_conf_t *olcf = conf;
+    ngx_str_t *value;
+
+    if (olcf->bearer != NGX_HTTP_OIDC_BEARER_UNSET) {
+        return "is duplicate";
+    }
+
+    value = cf->args->elts;
+
+    if (ngx_strcasecmp(value[1].data, "off") == 0) {
+        olcf->bearer = NGX_HTTP_OIDC_BEARER_OFF;
+    } else if (ngx_strcasecmp(value[1].data, "on") == 0) {
+        olcf->bearer = NGX_HTTP_OIDC_BEARER_ON;
+    } else if (ngx_strcmp(value[1].data, "require") == 0) {
+        olcf->bearer = NGX_HTTP_OIDC_BEARER_REQUIRE;
+    } else {
+        ngx_conf_log_error(NGX_LOG_EMERG, cf, 0,
+                           "invalid value \"%V\" in \"auth_oidc_bearer\" "
+                           "directive, must be \"off\", \"on\", "
                            "or \"require\"",
                            &value[1]);
         return NGX_CONF_ERROR;
